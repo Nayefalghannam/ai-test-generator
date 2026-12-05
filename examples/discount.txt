@@ -1,0 +1,1 @@
+As a customer, I want to apply a discount code at checkout so that I get 10% off. The code only works on orders between 100 and 1000 SAR.
