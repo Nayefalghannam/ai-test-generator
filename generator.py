@@ -1,6 +1,8 @@
 import os 
+import json
 from dotenv import load_dotenv
 from google import genai
+from prompts import build_prompt
 
 load_dotenv()
 api_key = os.getenv("GEMINI_API_KEY")
@@ -14,7 +16,16 @@ story = "As a user , I want to log in with my email and password so that I can a
 
 response = client.models.generate_content(
     model="gemini-3.5-flash-lite",
-    contents="Write test cases for this user story: " + story
+    contents=build_prompt(story)
 )
 
-print(response.text)
+try:
+    test_cases = json.loads(response.text)
+except json.JSONDecodeError:
+    print("Error: the AI did not return valid JSON.")
+    print(response.text)
+    exit()
+
+print(f"Generated {len(test_cases)} test cases:\n")
+for tc in test_cases:
+    print(tc["id"], "-", tc["title"], f"({tc['technique']})")
