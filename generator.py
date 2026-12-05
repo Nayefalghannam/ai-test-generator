@@ -2,7 +2,8 @@ import os
 import json
 from dotenv import load_dotenv
 from google import genai
-from prompts import build_prompt
+from pydantic import BaseModel
+from prompts import build_prompt, build_review_prompt
 
 load_dotenv()
 api_key = os.getenv("GEMINI_API_KEY")
@@ -13,17 +14,47 @@ client = genai.Client(api_key=api_key)
 MODEL = "gemini-3.5-flash-lite"
 
 
-def generate_test_cases(story):
+class TestCase(BaseModel):
+    id: str
+    title: str
+    technique: str
+    steps: list[str]
+    expected_result: str
+
+class Issue(BaseModel):
+    type: str
+    quote: str
+    problem: str
+    question: str
+
+
+def ask_ai(prompt, schema):
     response = client.models.generate_content(
         model=MODEL,
-        contents=build_prompt(story)
+        contents=prompt,
+        config={
+            "response_mime_type": "application/json",
+            "response_schema": schema
+        }
     )
     return json.loads(response.text)
 
 
+def generate_test_cases(story):
+    return ask_ai(build_prompt(story), list[TestCase])
+
+
+def review_story(story):
+    return ask_ai(build_review_prompt(story), list[Issue])
+
+
 if __name__ == "__main__":
-    story = "As a user, I want to log in with my email and password so that I can access my account."
-    test_cases = generate_test_cases(story)
-    print(f"Generated {len(test_cases)} test cases:\n")
-    for tc in test_cases:
-        print(tc["id"], "-", tc["title"], f"({tc['technique']})")
+    story = "As a user, I want the search page to be fast and easy to use."
+    issues = review_story(story)
+    print(f"Found {len(issues)} issues:\n")
+    for issue in issues:
+        print(f"[{issue['type']}] \"{issue['quote']}\"")
+        print("  Problem:", issue["problem"])
+        print("  Ask:", issue["question"])
+        print()
+    
